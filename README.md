@@ -1,5 +1,7 @@
 # Confidence-Based Early Exit for Image Classification
 
+[![ci](https://github.com/RyanJBush/Confidence-Based-Early-Exit-for-Image-Classification/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanJBush/Confidence-Based-Early-Exit-for-Image-Classification/actions/workflows/ci.yml)
+
 **Question.** Can a small image classifier stop early on confident predictions, cut measured
 batch-size-one CPU latency, and keep held-out accuracy within 1.0 percentage point (pp) of
 full-depth inference by the same network?
@@ -11,6 +13,16 @@ budget** (95% paired bootstrap CI 1.03–1.64 pp). Latency on the target Windows
 
 The threshold was selected on validation and committed before the recorded test evaluation
 (lock: commit `b5211bb`; test results: commit `505f1de`). It was not changed afterward.
+
+**Quick start** (Python 3.10+; full steps under [Reproduce](#reproduce-windows-powershell-or-linux-shell)):
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install "numpy>=1.26" "pytest>=8" "gradio>=4.40"
+python -m early_exit.data      # download + MD5-verify Fashion-MNIST
+python -m pytest -q            # tests
+python demo/app.py             # local demo at http://127.0.0.1:7860
+```
 
 > **Hardware caveat.** All latency numbers below come from a 2-vCPU cloud Linux container (Intel Xeon
 > @ 2.30 GHz). The Windows 11 laptop benchmark is **pending**; it has not been run. Run the
@@ -150,7 +162,7 @@ at non-locked thresholds are post-hoc.
 | Routing smoke run, untrained and trained weights | cloud Linux container | early exit: 0 deep calls; forced full depth = baseline logits |
 | Test evaluation, latency benchmark | cloud Linux container | done; see results |
 | Demo in a headless browser | cloud Linux container | rendered, 0 console errors |
-| GitHub Actions (`.github/workflows/ci.yml`, Ubuntu + Windows) | **not run**: no hosted repo yet | unverified |
+| GitHub Actions (`.github/workflows/ci.yml`: data download, smoke run, tests) | hosted Ubuntu and Windows runners | see the CI badge and [Actions](https://github.com/RyanJBush/Confidence-Based-Early-Exit-for-Image-Classification/actions); a run applies only to its own commit. A passing Windows job shows compatibility with that hosted runner, not laptop performance. |
 | Tests, benchmark and demo on the Windows 11 laptop | **not run** | **pending** |
 
 ## Limitations
@@ -160,6 +172,9 @@ at non-locked thresholds are post-hoc.
 - The baseline is the jointly trained network's full path. A network trained without the auxiliary head may be more accurate.
 - The normalization constants come from the full official training set (including the validation images); these are standard published values.
 
-## Data and license
+## License and data
 
-Fashion-MNIST © 2017 Zalando SE, MIT License (github.com/zalandoresearch/fashion-mnist). Data files are downloaded, not committed.
+- Project code and documentation: MIT, see [`LICENSE`](LICENSE).
+- Fashion-MNIST © 2017 Zalando SE, MIT License. The dataset files are downloaded by
+  `python -m early_exit.data`, not committed. The checkpoint, saved per-image predictions and demo
+  screenshot are derived from it; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
