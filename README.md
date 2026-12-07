@@ -169,6 +169,11 @@ at non-locked thresholds are post-hoc.
 
 - One seed and one training run; the confidence interval covers test-set sampling only, not training variance.
 - Max-softmax confidence is uncalibrated; calibration was out of scope.
+- Re-running the threshold selection is not bit-identical across platforms. With the committed
+  checkpoint, Linux CPU runs (build container, hosted Ubuntu CI) reproduce the locked threshold exactly.
+  The hosted Windows CI runner selected 0.6718655, one candidate below the locked 0.6720691, because
+  floating-point rounding differs slightly and the rule picks the exact edge of the budget. Every reported
+  number uses the locked 0.6720691. On the test set, the nearest exit confidence is 1.0 × 10⁻⁴ from it.
 - The baseline is the jointly trained network's full path. A network trained without the auxiliary head may be more accurate.
 - The normalization constants come from the full official training set (including the validation images); these are standard published values.
 

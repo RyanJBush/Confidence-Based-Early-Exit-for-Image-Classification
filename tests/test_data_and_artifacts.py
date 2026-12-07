@@ -45,10 +45,22 @@ def test_locked_threshold_reproduces_from_validation():
     locked = json.loads(LOCK.read_text())
     _, (xva, yva) = load_train_val()
     ex, fu = batched_outputs(load_model(), xva)
-    r = select_threshold(exit_confidence(ex).numpy(), (ex.argmax(1) == yva).numpy(),
-                         (fu.argmax(1) == yva).numpy(), config.ACCURACY_BUDGET_PP)
-    assert repr(r["threshold"]) == locked["threshold_repr"]
-    assert r["n_exit"] == locked["n_exit"]
+    conf = exit_confidence(ex).numpy()
+    r = select_threshold(conf, (ex.argmax(1) == yva).numpy(), (fu.argmax(1) == yva).numpy(),
+                         config.ACCURACY_BUDGET_PP)
+    locked_tau = float(locked["threshold_repr"])
+    if sys.platform.startswith("linux"):
+        # Bit-exact on Linux x86-64 torch CPU builds: verified in the build container and on hosted ubuntu-latest.
+        assert repr(r["threshold"]) == locked["threshold_repr"]
+        assert r["n_exit"] == locked["n_exit"]
+    else:
+        # Float rounding differs on other builds. Hosted windows-latest re-selected 0.6718655228614807,
+        # one candidate below the locked value, because the rule picks the exact budget edge.
+        # Bound the drift instead of requiring bit equality; the locked value is what all results use.
+        assert abs(r["n_exit"] - locked["n_exit"]) <= 2
+        assert abs(r["threshold"] - locked_tau) < 1e-3
+    # On any platform, the LOCKED threshold must route essentially the same validation images.
+    assert abs(int((conf >= locked_tau).sum()) - locked["n_exit"]) <= 2
 
 
 @needs_model
