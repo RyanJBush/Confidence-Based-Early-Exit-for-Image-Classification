@@ -1,0 +1,3 @@
+# PROTOCOL.md is hash-locked (results/threshold.json stores its SHA-256).
+# Keep its bytes identical on every OS so Windows checkouts (core.autocrlf=true) still verify.
+PROTOCOL.md -text

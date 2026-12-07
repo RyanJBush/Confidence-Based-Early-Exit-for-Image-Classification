@@ -13,8 +13,8 @@ The threshold was selected on validation and committed before the recorded test 
 (lock: commit `b5211bb`; test results: commit `505f1de`). It was not changed afterward.
 
 > **Hardware caveat.** All latency numbers below come from a 2-vCPU cloud Linux container (Intel Xeon
-> @ 2.30 GHz). They have **not** been measured on the target Windows 11 laptop yet. Run the
-> benchmark command below on that laptop to get the headline number.
+> @ 2.30 GHz). The Windows 11 laptop benchmark is **pending**; it has not been run. Run the
+> benchmark command below on that laptop to get that number.
 
 ## Results
 
@@ -94,6 +94,8 @@ The full frozen protocol is in [`PROTOCOL.md`](PROTOCOL.md).
 
 ## Reproduce (Windows PowerShell or Linux shell)
 
+Requires Python 3.10 or newer.
+
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate    Linux/macOS: source .venv/bin/activate
@@ -104,15 +106,21 @@ python -m early_exit.data                       # download + MD5-verify Fashion-
 python -m pytest -q                             # all tests
 python scripts/routing_smoke.py --checkpoint checkpoints/model.pt   # one image through each path
 
-# Benchmark on THIS machine with the committed weights and locked threshold (~1–2 min):
+# Benchmark on THIS machine with the committed weights and locked threshold (~1–2 min).
+# Writes results/latency_<tag>.json and results/latency_<tag>_raw.csv.gz; pick a new tag per machine.
 python -m early_exit.benchmark --tag windows-laptop
-python -m early_exit.evaluate                   # re-check locked test metrics (~30 s)
+python scripts/verify_latency.py windows-laptop # recompute the summary from the raw timings
 
 python demo/app.py                              # http://127.0.0.1:7860
 ```
 
 For a cleaner laptop measurement: plug in, set Windows power mode to *Best performance*, and close
-heavy apps. Results go to `results/latency_windows-laptop.json`.
+heavy apps.
+
+To re-check the locked test metrics, run `python -m early_exit.evaluate` (~30 s). It **rewrites**
+`results/test_metrics.json` and `results/test_predictions.csv`; afterward, `git diff --stat results`
+shows no change if the result reproduced exactly. Restore the originals with
+`git checkout -- results` if it differs.
 
 To retrain from scratch: `python -m early_exit.train` and then `python -m early_exit.select_threshold`.
 A retrain creates a new checkpoint, so it needs a new lock and new evaluation; the committed
@@ -135,13 +143,15 @@ at non-locked thresholds are post-hoc.
 
 | Check | Where it ran | Status |
 |---|---|---|
-| Unit + artifact tests (`pytest`) | cloud Linux container | 37 passed |
+| Unit + artifact tests (`pytest`) | cloud Linux container | 38 passed |
+| Cloud latency summary recomputed from raw timings (`scripts/verify_latency.py`) | cloud Linux container | 22/22 checks passed |
+| Fresh checkout with Windows-style line endings (`core.autocrlf=true`) | cloud Linux container (simulated) | 38 passed; locked-file hash check holds |
 | Routing red-green check (injected deep-block call) | cloud Linux container | 2 tests failed as expected, passed after revert |
 | Routing smoke run, untrained and trained weights | cloud Linux container | early exit: 0 deep calls; forced full depth = baseline logits |
 | Test evaluation, latency benchmark | cloud Linux container | done; see results |
 | Demo in a headless browser | cloud Linux container | rendered, 0 console errors |
 | GitHub Actions (`.github/workflows/ci.yml`, Ubuntu + Windows) | **not run**: no hosted repo yet | unverified |
-| Latency on the Windows 11 laptop | **not run** | unverified |
+| Tests, benchmark and demo on the Windows 11 laptop | **not run** | **pending** |
 
 ## Limitations
 
