@@ -1,0 +1,32 @@
+{
+  "split": "official_test",
+  "n": 10000,
+  "threshold": "0.6720691323280334",
+  "full_depth_acc": 0.9347,
+  "routed_acc": 0.9214,
+  "drop_pp": 1.3299999999999979,
+  "drop_pp_95ci_paired_bootstrap": [
+    1.03,
+    1.6400000000000001
+  ],
+  "within_budget": false,
+  "budget_pp": 1.0,
+  "early_exit_rate": 0.827,
+  "n_early_exit": 8270,
+  "helped_by_exit": 54,
+  "harmed_by_exit": 187,
+  "exited_both_wrong": 229,
+  "exited_disagree_both_wrong_diff_label": 13,
+  "exit_head_acc_all_images": 0.8814,
+  "acc_on_exited_subset": {
+    "routed": 0.9496977025392986,
+    "full_depth": 0.9657799274486094
+  },
+  "batched_vs_batch1_exit_decision_mismatches": 0,
+  "validation_reference": {
+    "full_acc": 0.941,
+    "routed_acc": 0.931,
+    "drop_pp": 1.0,
+    "exit_rate": 0.8309
+  }
+}
