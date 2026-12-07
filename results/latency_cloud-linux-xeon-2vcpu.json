@@ -1,0 +1,61 @@
+{
+  "tag": "cloud-linux-xeon-2vcpu",
+  "threshold": "0.6720691323280334",
+  "baseline_full_depth": {
+    "n": 30000,
+    "median_us": 1037.2455,
+    "p95_us": 1300.545,
+    "mean_us": 1079.6836344666667
+  },
+  "early_exit_routed": {
+    "n": 30000,
+    "median_us": 328.50149999999996,
+    "p95_us": 1144.746,
+    "mean_us": 469.89934396666666
+  },
+  "early_exit_routed_by_path": {
+    "early": {
+      "n": 24810,
+      "median_us": 306.789,
+      "p95_us": 441.785,
+      "mean_us": 328.3668675130996
+    },
+    "full": {
+      "n": 5190,
+      "median_us": 1096.4434999999999,
+      "p95_us": 1403.278,
+      "mean_us": 1146.4736678227362
+    }
+  },
+  "median_speedup_x": 3.1575061301089953,
+  "median_latency_change_pct": -68.32943599176859,
+  "p95_latency_change_pct": -11.979516279713502,
+  "paired_diff_baseline_minus_routed_us": {
+    "median": 722.06,
+    "p05": -76.632,
+    "p95": 885.081
+  },
+  "early_exit_rate_in_benchmark": 0.827,
+  "protocol": {
+    "batch_size": 1,
+    "threads": 1,
+    "interop_threads": 1,
+    "warmup_calls_per_mode": 300,
+    "rounds": 3,
+    "n_images": 10000,
+    "order": "interleaved, alternating by (image+round) parity",
+    "gc_disabled_during_timing": true,
+    "timer": "time.perf_counter_ns",
+    "timed_section": "predict_full / predict_routed call only"
+  },
+  "hardware": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "logical_cpus": 2,
+    "os": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "torch": "2.15.0+cpu",
+    "torch_threads_effective": 1,
+    "mkldnn": true
+  },
+  "wall_seconds": 46.6
+}
