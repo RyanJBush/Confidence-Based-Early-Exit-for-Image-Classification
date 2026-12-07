@@ -1,0 +1,16 @@
+{
+  "split": "validation",
+  "threshold": 0.6720691323280334,
+  "n_exit": 8309,
+  "n": 10000,
+  "exit_rate": 0.8309,
+  "full_acc": 0.941,
+  "routed_acc": 0.931,
+  "drop_pp": 1.0,
+  "budget_pp": 1.0,
+  "fallback": false,
+  "threshold_repr": "0.6720691323280334",
+  "exit_head_acc": 0.8942,
+  "checkpoint_sha256": "0d75c3e63acb5b18b236cbcb6368d622742be4121372fd32351d82989b0e3ce3",
+  "protocol_sha256": "5a30a49f9eeecd3a2de33750b0c93376632b2e8bf163fb8447cd1c6013829a2c"
+}

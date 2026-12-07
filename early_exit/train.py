@@ -89,7 +89,7 @@ def main():
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     model.cpu()
     torch.save({"state_dict": model.state_dict(), "seed": config.SEED, "epochs": args.epochs,
-                "device": args.device, "torch": torch.__version__}, args.out)
+                "device": args.device, "torch": str(torch.__version__)}, args.out)
     (ROOT / "results").mkdir(exist_ok=True)
     (ROOT / "results" / "train_log.json").write_text(json.dumps(log, indent=2))
     print(f"saved {args.out}")
