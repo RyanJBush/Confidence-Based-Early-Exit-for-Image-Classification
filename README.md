@@ -1,0 +1,148 @@
+# Confidence-Based Early Exit for Image Classification
+
+**Question.** Can a small image classifier stop early on confident predictions, cut measured
+batch-size-one CPU latency, and keep held-out accuracy within 1.0 percentage point (pp) of
+full-depth inference by the same network?
+
+**Answer from this run: partly.** Early exit cut median latency by 68% on the machine where it was
+measured, but at the locked threshold the test accuracy dropped by **1.33 pp, which misses the 1.0 pp
+budget** (95% CI 1.03–1.64 pp). The threshold was chosen on validation before the test set was
+touched and was not changed afterward.
+
+> **Hardware caveat.** All latency numbers below come from a 2-vCPU cloud Linux container (Intel Xeon
+> @ 2.30 GHz). They have **not** been measured on the target Windows 11 laptop yet. Run the
+> benchmark command below on that laptop to get the headline number.
+
+## Results
+
+### Accuracy (official Fashion-MNIST test set, n = 10,000, locked threshold 0.6720691)
+
+| | Validation (threshold selection) | Test (locked) |
+|---|---|---|
+| Full-depth accuracy | 94.10% | 93.47% |
+| Early-exit system accuracy | 93.10% | 92.14% |
+| Difference (full − early exit) | 1.00 pp | **1.33 pp** (95% paired bootstrap CI 1.03–1.64) |
+| Early-exit rate | 83.09% | 82.70% |
+| Within 1.0 pp budget? | yes (at the edge) | **no** |
+
+On the test set, 8,270 images exited early:
+
+- 54 were **helped** by exiting (the exit head was right and full depth was wrong).
+- 187 were **harmed** by exiting (the exit head was wrong and full depth was right).
+- 229 were wrong under both paths.
+
+Net: 187 − 54 = 133 more errors, or 1.33 pp. Batched and batch-1 routing decisions agreed on all
+10,000 images (0 mismatches).
+
+### Latency (batch size 1, CPU, 1 thread; cloud container, not the target laptop)
+
+| | Samples | Median | p95 |
+|---|---|---|---|
+| Full-depth baseline | 30,000 | 1,037 µs | 1,301 µs |
+| Early-exit system | 30,000 | 329 µs (**−68.3%**) | 1,145 µs (−12.0%) |
+| ↳ calls that exited early | 24,810 | 307 µs | 442 µs |
+| ↳ calls that went to full depth | 5,190 | 1,096 µs (+5.7% vs. baseline) | 1,403 µs |
+
+The median paired difference (baseline − early exit, same image and round) was 722 µs. Images that
+don't exit pay for the exit head as well as the full network, so they are about 6% *slower* than the
+baseline. p95 improves much less than the median, because the slowest ~17% of calls are exactly
+those full-depth ones.
+
+Source files: `results/test_metrics.json`, `results/threshold.json`,
+`results/latency_cloud-linux-xeon-2vcpu.json` (raw per-call timings in `..._raw.csv.gz`).
+
+### Why the test result missed
+
+The frozen rule picks the threshold that maximizes exits while staying within 1.0 pp **on
+validation**, so it lands exactly on the budget edge (1.00 pp). Any validation-to-test shift then
+pushes the result over. `PROTOCOL.md` named this risk before testing. The full-depth accuracy also
+fell 0.63 pp from validation to test, so the split matters.
+
+*Post-hoc only, not a result:* on the test set, thresholds of 0.75 / 0.80 / 0.85 would have given
+0.77 / 0.62 / 0.36 pp drops at 76.5% / 72.1% / 66.5% exit rates. Any principled fix (for example, a
+validation safety margin, or temperature-scaling the exit head) needs a new frozen protocol and a fresh
+evaluation. These numbers cannot be used to pick it.
+
+## Design
+
+```
+input 1×28×28 → stem (2 conv) ─┬─ exit_head (pool 4×4 → linear)          ← early path
+                               └─ deep (4 conv, 85.3% of MACs) → final_head  ← full path
+```
+
+- **One network, one training run** (seed 20261207, joint loss CE(final) + CE(exit), 8 epochs, CPU).
+- **Baseline** = the same frozen weights run `stem → deep → final_head`; it never calls `exit_head`.
+- **Routing**: exit iff max-softmax confidence of `exit_head` ≥ threshold. A threshold of `inf` is the
+  always-full-depth fallback.
+- **Threshold rule**: the most validation exits with `100 × (acc_full − acc_routed) ≤ 1.0`; tied
+  confidences exit together; if nothing qualifies, `inf`.
+
+Key code:
+
+- `early_exit/routing.py`: `predict_full` (lines 40–44) and `predict_routed` (lines 47–57; the exit decision is line 54)
+- `early_exit/threshold.py`: `select_threshold` (lines 25–67; tie groups line 40, budget check line 43, selection and fallback lines 50–54)
+- `early_exit/benchmark.py`: the timing protocol
+
+The full frozen protocol is in [`PROTOCOL.md`](PROTOCOL.md).
+
+## Reproduce (Windows PowerShell or Linux shell)
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate    Linux/macOS: source .venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install "numpy>=1.26" "pytest>=8" "gradio>=4.40"
+
+python -m early_exit.data                       # download + MD5-verify Fashion-MNIST (~30 MB)
+python -m pytest -q                             # all tests
+python scripts/routing_smoke.py --checkpoint checkpoints/model.pt   # one image through each path
+
+# Benchmark on THIS machine with the committed weights and locked threshold (~1–2 min):
+python -m early_exit.benchmark --tag windows-laptop
+python -m early_exit.evaluate                   # re-check locked test metrics (~30 s)
+
+python demo/app.py                              # http://127.0.0.1:7860
+```
+
+For a cleaner laptop measurement: plug in, set Windows power mode to *Best performance*, and close
+heavy apps. Results go to `results/latency_windows-laptop.json`.
+
+To retrain from scratch: `python -m early_exit.train` and then `python -m early_exit.select_threshold`.
+A retrain creates a new checkpoint, so it needs a new lock and new evaluation; the committed
+results then no longer apply. CUDA training (`--device cuda`) is not bit-deterministic.
+
+## Demo
+
+`python demo/app.py` opens a local page where you can:
+
+- move the threshold (the locked value is labeled **LOCKED BENCHMARK SETTING**; any other value is labeled **EXPLORATORY**)
+- choose a test image and see its true label, the exit-head prediction and confidence, the path taken, and the early-exit and full-depth predictions
+- jump to preset examples, including the most confidently wrong early exit: test image #2914, a sneaker called "Ankle boot" at 0.9991 confidence (full depth also got it wrong)
+
+The shown image's predictions are computed live by the routing code. Test-set summary numbers
+at non-locked thresholds are post-hoc.
+
+![demo](docs/demo_locked_threshold.png)
+
+## Verification status
+
+| Check | Where it ran | Status |
+|---|---|---|
+| Unit + artifact tests (`pytest`) | cloud Linux container | 37 passed |
+| Routing red-green check (injected deep-block call) | cloud Linux container | 2 tests failed as expected, passed after revert |
+| Routing smoke run, untrained and trained weights | cloud Linux container | early exit: 0 deep calls; forced full depth = baseline logits |
+| Test evaluation, latency benchmark | cloud Linux container | done; see results |
+| Demo in a headless browser | cloud Linux container | rendered, 0 console errors |
+| GitHub Actions (`.github/workflows/ci.yml`, Ubuntu + Windows) | **not run**: no hosted repo yet | unverified |
+| Latency on the Windows 11 laptop | **not run** | unverified |
+
+## Limitations
+
+- One seed and one training run; the confidence interval covers test-set sampling only, not training variance.
+- Max-softmax confidence is uncalibrated; calibration was out of scope.
+- The baseline is the jointly trained network's full path. A network trained without the auxiliary head may be more accurate.
+- The normalization constants come from the full official training set (including the validation images); these are standard published values.
+
+## Data and license
+
+Fashion-MNIST © 2017 Zalando SE, MIT License (github.com/zalandoresearch/fashion-mnist). Data files are downloaded, not committed.
