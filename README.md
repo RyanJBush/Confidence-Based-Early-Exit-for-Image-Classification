@@ -53,8 +53,7 @@ Calls that did not exit pay for the exit head as well as the full network. Compa
 baseline call on the same image and round, those 5,190 calls had a median overhead of
 **48.9 µs**, or **4.64%** median per pair.
 
-p95 improves much less than the median because the tail is made of full-depth calls: of the 1,500
-slowest early-exit-system calls, 1,471 went to full depth and 29 exited early.
+Median latency fell 68.3%, while p95 latency fell 12.0%. Of the 1,500 slowest routed calls, 1,471 (98.1%) continued to full depth and 29 exited early.
 
 Source files: `results/test_metrics.json`, `results/threshold.json`,
 `results/latency_cloud-linux-xeon-2vcpu.json` (raw per-call timings in `..._raw.csv.gz`).
