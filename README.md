@@ -194,7 +194,7 @@ at non-locked thresholds are post-hoc.
 | GitHub Actions (`.github/workflows/ci.yml`: data download, smoke run, tests) | hosted Ubuntu and Windows runners | see the CI badge and [Actions](https://github.com/RyanJBush/Confidence-Based-Early-Exit-for-Image-Classification/actions); a run applies only to its own commit. A passing Windows job shows compatibility with that hosted runner, not laptop performance. |
 | Tests (`pytest`) and routing smoke run | Windows 11 laptop, native PowerShell | 38 passed; early exit: 0 deep calls; forced full depth = baseline logits |
 | Latency benchmark + `verify_latency.py windows-laptop` | Windows 11 laptop, native PowerShell | 22/22 checks passed; protected files unchanged |
-| Demo | Windows 11 laptop | **pending** |
+| Demo (`python demo/app.py`, run after the benchmark) | Windows 11 laptop, viewed in a browser on the laptop | served on 127.0.0.1:7860 only; locked label on #2914 (early exit, 0.9991); threshold 0.9 shows the exploratory label; Reset restores the locked threshold; #7863 (confidence 0.2568) goes to full depth; 0 console errors |
 
 ## Limitations
 
