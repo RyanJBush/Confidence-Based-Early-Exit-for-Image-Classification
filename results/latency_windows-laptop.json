@@ -1,0 +1,61 @@
+{
+  "tag": "windows-laptop",
+  "threshold": "0.6720691323280334",
+  "baseline_full_depth": {
+    "n": 30000,
+    "median_us": 902.45,
+    "p95_us": 1036.6,
+    "mean_us": 920.34269
+  },
+  "early_exit_routed": {
+    "n": 30000,
+    "median_us": 294.5,
+    "p95_us": 974.8,
+    "mean_us": 410.1763133333333
+  },
+  "early_exit_routed_by_path": {
+    "early": {
+      "n": 24810,
+      "median_us": 289.6,
+      "p95_us": 334.3,
+      "mean_us": 294.1064328899637
+    },
+    "full": {
+      "n": 5190,
+      "median_us": 945.8,
+      "p95_us": 1087.5,
+      "mean_us": 965.0305973025048
+    }
+  },
+  "median_speedup_x": 3.0643463497453314,
+  "median_latency_change_pct": -67.3666131087595,
+  "p95_latency_change_pct": -5.961798186378541,
+  "paired_diff_baseline_minus_routed_us": {
+    "median": 606.3,
+    "p05": -57.2,
+    "p95": 699.3
+  },
+  "early_exit_rate_in_benchmark": 0.827,
+  "protocol": {
+    "batch_size": 1,
+    "threads": 1,
+    "interop_threads": 1,
+    "warmup_calls_per_mode": 300,
+    "rounds": 3,
+    "n_images": 10000,
+    "order": "interleaved, alternating by (image+round) parity",
+    "gc_disabled_during_timing": true,
+    "timer": "time.perf_counter_ns",
+    "timed_section": "predict_full / predict_routed call only"
+  },
+  "hardware": {
+    "cpu": "Intel(R) Core(TM) i7-14650HX",
+    "logical_cpus": 24,
+    "os": "Windows-11-10.0.26100-SP0",
+    "python": "3.14.3",
+    "torch": "2.15.0+cpu",
+    "torch_threads_effective": 1,
+    "mkldnn": true
+  },
+  "wall_seconds": 40.0
+}
