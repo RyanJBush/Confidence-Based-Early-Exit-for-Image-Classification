@@ -4,10 +4,13 @@
 batch-size-one CPU latency, and keep held-out accuracy within 1.0 percentage point (pp) of
 full-depth inference by the same network?
 
-**Answer from this run: partly.** Early exit cut median latency by 68% on the machine where it was
-measured, but at the locked threshold the test accuracy dropped by **1.33 pp, which misses the 1.0 pp
-budget** (95% CI 1.03–1.64 pp). The threshold was chosen on validation before the test set was
-touched and was not changed afterward.
+**Answer from this run: partly.** At the locked threshold, 82.7% of Fashion-MNIST test images
+exited early. On a single-threaded cloud Xeon, median batch-one inference latency fell from 1,037 to
+329 µs (68.3%). Test accuracy fell from 93.47% to 92.14%, a **1.33 pp drop that misses the 1.0 pp
+budget** (95% paired bootstrap CI 1.03–1.64 pp). Latency on the target Windows laptop is unmeasured.
+
+The threshold was selected on validation and committed before the recorded test evaluation
+(lock: commit `b5211bb`; test results: commit `505f1de`). It was not changed afterward.
 
 > **Hardware caveat.** All latency numbers below come from a 2-vCPU cloud Linux container (Intel Xeon
 > @ 2.30 GHz). They have **not** been measured on the target Windows 11 laptop yet. Run the
@@ -41,12 +44,17 @@ Net: 187 − 54 = 133 more errors, or 1.33 pp. Batched and batch-1 routing decis
 | Full-depth baseline | 30,000 | 1,037 µs | 1,301 µs |
 | Early-exit system | 30,000 | 329 µs (**−68.3%**) | 1,145 µs (−12.0%) |
 | ↳ calls that exited early | 24,810 | 307 µs | 442 µs |
-| ↳ calls that went to full depth | 5,190 | 1,096 µs (+5.7% vs. baseline) | 1,403 µs |
+| ↳ calls that went to full depth | 5,190 | 1,096 µs | 1,403 µs |
 
-The median paired difference (baseline − early exit, same image and round) was 722 µs. Images that
-don't exit pay for the exit head as well as the full network, so they are about 6% *slower* than the
-baseline. p95 improves much less than the median, because the slowest ~17% of calls are exactly
-those full-depth ones.
+Across all 30,000 pairs, the median paired difference (baseline − early exit, same image and round)
+was 722 µs.
+
+Calls that did not exit pay for the exit head as well as the full network. Compared with the
+baseline call on the same image and round, those 5,190 calls had a median overhead of
+**48.9 µs**, or **4.64%** median per pair.
+
+p95 improves much less than the median because the tail is made of full-depth calls: of the 1,500
+slowest early-exit-system calls, 1,471 went to full depth and 29 exited early.
 
 Source files: `results/test_metrics.json`, `results/threshold.json`,
 `results/latency_cloud-linux-xeon-2vcpu.json` (raw per-call timings in `..._raw.csv.gz`).
