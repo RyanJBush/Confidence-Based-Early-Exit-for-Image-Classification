@@ -9,7 +9,8 @@ full-depth inference by the same network?
 **Answer from this run: partly.** At the locked threshold, 82.7% of Fashion-MNIST test images
 exited early. On a single-threaded cloud Xeon, median batch-one inference latency fell from 1,037 to
 329 µs (68.3%). Test accuracy fell from 93.47% to 92.14%, a **1.33 pp drop that misses the 1.0 pp
-budget** (95% paired bootstrap CI 1.03–1.64 pp). Latency on the target Windows laptop is unmeasured.
+budget** (95% paired bootstrap CI 1.03–1.64 pp). On the Windows 11 laptop (Intel Core i7-14650HX,
+same protocol and single thread), median latency fell from 902 to 295 µs (67.4%) and p95 fell 6.0%.
 
 The threshold was selected on validation and committed before the recorded test evaluation
 (lock: commit `b5211bb`; test results: commit `505f1de`). It was not changed afterward.
@@ -24,9 +25,10 @@ python -m pytest -q            # tests
 python demo/app.py             # local demo at http://127.0.0.1:7860
 ```
 
-> **Hardware caveat.** All latency numbers below come from a 2-vCPU cloud Linux container (Intel Xeon
-> @ 2.30 GHz). The Windows 11 laptop benchmark is **pending**; it has not been run. Run the
-> benchmark command below on that laptop to get that number.
+> **Hardware note.** Latency was measured on two machines and is reported separately: a 2-vCPU cloud
+> Linux container (Intel Xeon @ 2.30 GHz) and the owner's Windows 11 laptop (Intel Core i7-14650HX).
+> Both use the same checkpoint, locked threshold, inputs and timing protocol. The numbers describe those
+> machines only.
 
 ## Results
 
@@ -49,7 +51,7 @@ On the test set, 8,270 images exited early:
 Net: 187 − 54 = 133 more errors, or 1.33 pp. Batched and batch-1 routing decisions agreed on all
 10,000 images (0 mismatches).
 
-### Latency (batch size 1, CPU, 1 thread; cloud container, not the target laptop)
+### Latency: cloud container (batch size 1, CPU, 1 thread)
 
 | | Samples | Median | p95 |
 |---|---|---|---|
@@ -69,6 +71,33 @@ Median latency fell 68.3%, while p95 latency fell 12.0%. Of the 1,500 slowest ro
 
 Source files: `results/test_metrics.json`, `results/threshold.json`,
 `results/latency_cloud-linux-xeon-2vcpu.json` (raw per-call timings in `..._raw.csv.gz`).
+
+### Latency: Windows 11 laptop (batch size 1, CPU, 1 thread)
+
+Intel Core i7-14650HX (16 cores, 24 logical processors), 15.7 GB RAM, Windows 11 Home 10.0.26100,
+Balanced power plan on AC power; Python 3.14.3, torch 2.15.0+cpu. Run natively in PowerShell from a
+clone of commit `ef7b2f2`, with the same checkpoint, locked threshold, inputs and timing protocol as
+the cloud run.
+
+| | Samples | Median | p95 |
+|---|---|---|---|
+| Full-depth baseline | 30,000 | 902 µs | 1,037 µs |
+| Early-exit system | 30,000 | 295 µs (**−67.4%**) | 975 µs (−6.0%) |
+| ↳ calls that exited early | 24,810 | 290 µs | 334 µs |
+| ↳ calls that went to full depth | 5,190 | 946 µs | 1,088 µs |
+
+Across all 30,000 pairs, the median paired difference (baseline − early exit, same image and round)
+was 606 µs. Calls that did not exit had a median overhead of 38.4 µs, or 4.21% median per pair,
+compared with the baseline call on the same image and round. Of the 1,500 slowest routed calls,
+1,496 continued to full depth and 4 exited early.
+
+Every routed call took the same path (early or full) as in the cloud run, so the laptop's 82.7%
+exit rate covers the same images. Differences from the cloud run: a different OS, CPU and Python
+version (3.14.3 vs 3.13.18), and Windows' timer, which reports in 100 ns steps.
+
+Source files: `results/latency_windows-laptop.json` (raw per-call timings in `..._raw.csv.gz`).
+`python scripts/verify_latency.py windows-laptop` recomputes the summary from the raw timings
+(22/22 checks pass).
 
 ### Why the test result missed
 
@@ -120,8 +149,8 @@ python scripts/routing_smoke.py --checkpoint checkpoints/model.pt   # one image 
 
 # Benchmark on THIS machine with the committed weights and locked threshold (~1–2 min).
 # Writes results/latency_<tag>.json and results/latency_<tag>_raw.csv.gz; pick a new tag per machine.
-python -m early_exit.benchmark --tag windows-laptop
-python scripts/verify_latency.py windows-laptop # recompute the summary from the raw timings
+python -m early_exit.benchmark --tag my-machine  # use a tag not already in results/ (it overwrites)
+python scripts/verify_latency.py my-machine     # recompute the summary from the raw timings
 
 python demo/app.py                              # http://127.0.0.1:7860
 ```
@@ -163,7 +192,9 @@ at non-locked thresholds are post-hoc.
 | Test evaluation, latency benchmark | cloud Linux container | done; see results |
 | Demo in a headless browser | cloud Linux container | rendered, 0 console errors |
 | GitHub Actions (`.github/workflows/ci.yml`: data download, smoke run, tests) | hosted Ubuntu and Windows runners | see the CI badge and [Actions](https://github.com/RyanJBush/Confidence-Based-Early-Exit-for-Image-Classification/actions); a run applies only to its own commit. A passing Windows job shows compatibility with that hosted runner, not laptop performance. |
-| Tests, benchmark and demo on the Windows 11 laptop | **not run** | **pending** |
+| Tests (`pytest`) and routing smoke run | Windows 11 laptop, native PowerShell | 38 passed; early exit: 0 deep calls; forced full depth = baseline logits |
+| Latency benchmark + `verify_latency.py windows-laptop` | Windows 11 laptop, native PowerShell | 22/22 checks passed; protected files unchanged |
+| Demo | Windows 11 laptop | **pending** |
 
 ## Limitations
 
